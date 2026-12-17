@@ -1,30 +1,33 @@
 # IFIE Browser
 
-Native Android browser project, built with Kotlin and Android WebView.
+IFIE is a native Android browser MVP built with Kotlin and Android System WebView.
 
-## Current milestone
-Chrome-inspired browser MVP:
-- Address/search bar with search-query detection
-- Local WebView browsing
-- Back, forward, reload, home
-- Multiple tabs (independent WebViews)
-- Tab switcher and close tabs
+## Features
+
+- Chrome-inspired new-tab homepage with Google search and quick-access sites
+- Address bar with URL detection and Google search fallback
+- Independent WebView tabs with tab switching and closing
+- Back, forward, home, reload, and page-loading progress
+- Persistent bookmarks and browsing history
+- Desktop-site user-agent mode
+- Page sharing and link copying
 - Download handling through Android DownloadManager
-- Basic browser menu and private-session entry point
-- Gradle APK copy + validation pipeline
+- HTTPS security indicator, Safe Browsing where supported, and mixed-content blocking
+- Gradle APK copy task and standalone APK integrity validation
 
 ## Build
-Use Android Studio or run:
+
+Requirements: JDK 17, Android SDK platform 35, Android build-tools 35.0.0, and Gradle 8.9.
 
 ```bash
-gradle assembleDebug
+gradle --no-daemon :app:assembleDebug
+python3 scripts/validate-apk.py build-outputs/app-debug.apk
 ```
 
-The Gradle build finalizer copies a successful debug APK to:
+A successful `assembleDebug` finalizes by copying the generated binary to `build-outputs/app-debug.apk` and validating that it exists and is non-empty. The standalone script also checks that the APK is a readable ZIP archive containing the Android manifest and DEX bytecode.
 
-`build-outputs/app-debug.apk`
+## Architecture and security
 
-and validates that the file exists and is non-empty.
+The browser renders pages locally with Android System WebView. It does not route visited pages through an IFIE server. JavaScript and DOM storage are enabled for modern websites. File/content URL access is disabled, mixed content is blocked, and WebView Safe Browsing is enabled on supported Android versions.
 
-## Security notes
-IFIE uses Android WebView locally. It does not proxy every visited page through a server. HTTPS is preferred, mixed content is blocked, and WebView Safe Browsing is enabled where supported.
+Bookmarks and browsing history are stored locally in app preferences. Clearing history removes the saved history list; it does not clear cookies or website storage.

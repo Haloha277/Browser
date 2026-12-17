@@ -1,4 +1,4 @@
-name: IFIE Android Debug APK
+name: IFIE Android Build
 
 on:
   push:
@@ -10,36 +10,37 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ifie-android-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build-debug:
+    name: Build and validate Android APK
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-
+          cache: gradle
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-35 build-tools;35.0.0'
-
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-
-      - name: Build debug APK (also copies and validates through Gradle finalizers)
+      - name: Build debug APK
         run: gradle --no-daemon :app:assembleDebug
-
-      - name: Validate final APK with standalone protocol
+      - name: Validate copied APK
         run: python3 scripts/validate-apk.py build-outputs/app-debug.apk
-
-      - name: Upload debug APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: IFIE-debug-apk
