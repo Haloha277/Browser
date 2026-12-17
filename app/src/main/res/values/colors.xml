@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ifie_blue">#246BFD</color>
+    <color name="ifie_text">#172033</color>
+    <color name="ifie_muted">#738096</color>
+    <color name="ifie_surface">#F4F6FA</color>
+    <color name="ifie_border">#E5E9F0</color>
+    <color name="white">#FFFFFF</color>
+</resources>
