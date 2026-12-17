@@ -77,9 +77,13 @@ tasks.register('validateDebugApk') {
     }
 }
 
-tasks.matching { it.name == 'assembleDebug' }.configureEach {
-    finalizedBy(tasks.named('copyDebugApk'))
+afterEvaluate {
+    def assembleDebugTask = tasks.findByName('assembleDebug')
+    if (assembleDebugTask == null) {
+        throw new GradleException('Android Gradle Plugin did not register assembleDebug.')
+    }
+    assembleDebugTask.finalizedBy('copyDebugApk')
 }
 tasks.named('copyDebugApk').configure {
-    finalizedBy(tasks.named('validateDebugApk'))
+    finalizedBy('validateDebugApk')
 }
