@@ -43,8 +43,8 @@ dependencies {
  */
 tasks.register('copyDebugApk', Copy) {
     onlyIf {
-        def assemble = tasks.named('assembleDebug').get().state
-        assemble.executed && assemble.failure == null
+        def assemble = tasks.findByName('assembleDebug')
+        assemble != null && assemble.state.executed && assemble.state.failure == null
     }
     from(layout.buildDirectory.file('outputs/apk/debug/app-debug.apk'))
     into(rootProject.layout.projectDirectory.dir('build-outputs'))
@@ -77,7 +77,7 @@ tasks.register('validateDebugApk') {
     }
 }
 
-tasks.named('assembleDebug').configure {
+tasks.matching { it.name == 'assembleDebug' }.configureEach {
     finalizedBy(tasks.named('copyDebugApk'))
 }
 tasks.named('copyDebugApk').configure {
