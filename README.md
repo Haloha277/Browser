@@ -1,33 +1,31 @@
 # IFIE Browser
 
-IFIE is a native Android browser MVP built with Kotlin and Android System WebView.
+Modern Android browser built with Kotlin, Jetpack Compose, and Android System WebView.
 
-## Features
+## Current release
 
-- Chrome-inspired new-tab homepage with Google search and quick-access sites
-- Address bar with URL detection and Google search fallback
-- Independent WebView tabs with tab switching and closing
-- Back, forward, home, reload, and page-loading progress
-- Persistent bookmarks and browsing history
-- Desktop-site user-agent mode
-- Page sharing and link copying
-- Download handling through Android DownloadManager
-- HTTPS security indicator, Safe Browsing where supported, and mixed-content blocking
-- Gradle APK copy task and standalone APK integrity validation
+- Version: 0.3.0
+- UI: Jetpack Compose, dark theme, floating browser controls.
+- Engine: Android System WebView.
+- Minimum Android: API 24.
+- Compile SDK: 35.
 
-## Build
+## Current features
 
-Requirements: JDK 17, Android SDK platform 35, Android build-tools 35.0.0, and Gradle 8.9.
+- Compose browser interface and Speed Dial homepage.
+- Address/search field with Google search fallback.
+- Multi-tab sessions and visual tab switcher.
+- Back, forward, home, reload, and progress indicator.
+- Persistent bookmarks and browsing history.
+- Desktop-site toggle.
+- DownloadManager integration.
+- Share and copy page links.
+- Adjustable bottom bar lift.
+- Edge-to-edge layout with Android navigation-bar insets.
+- HTTPS indicator, Safe Browsing where supported, blocked mixed content, and disabled local file/content access.
 
-```bash
-gradle --no-daemon :app:assembleDebug
-python3 scripts/validate-apk.py build-outputs/app-debug.apk
-```
+## Build and validate
 
-A successful `assembleDebug` finalizes by copying the generated binary to `build-outputs/app-debug.apk` and validating that it exists and is non-empty. The standalone script also checks that the APK is a readable ZIP archive containing the Android manifest and DEX bytecode.
+Run: gradle --no-daemon :app:assembleDebug
 
-## Architecture and security
-
-The browser renders pages locally with Android System WebView. It does not route visited pages through an IFIE server. JavaScript and DOM storage are enabled for modern websites. File/content URL access is disabled, mixed content is blocked, and WebView Safe Browsing is enabled on supported Android versions.
-
-Bookmarks and browsing history are stored locally in app preferences. Clearing history removes the saved history list; it does not clear cookies or website storage.
+The Gradle build copies the APK to build-outputs/app-debug.apk. GitHub Actions validates the APK ZIP structure and required Android entries.

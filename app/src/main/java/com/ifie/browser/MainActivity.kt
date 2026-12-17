@@ -1,19 +1,15 @@
 package com.ifie.browser
 
-import android.app.Activity
-import android.app.AlertDialog
 import android.app.DownloadManager
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
-import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
-import android.view.Menu
-import android.view.View
-import android.view.inputmethod.EditorInfo
+import android.view.ViewGroup
 import android.webkit.DownloadListener
 import android.webkit.URLUtil
 import android.webkit.WebChromeClient
@@ -21,427 +17,336 @@ import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.EditText
-import android.widget.FrameLayout
-import android.widget.ProgressBar
-import android.widget.PopupMenu
-import android.widget.TextView
 import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONArray
 import org.json.JSONObject
 
-class MainActivity : Activity() {
-    private data class BrowserTab(val webView: WebView, var title: String = "New tab", var url: String = HOME_URL)
-    private data class SavedPage(val title: String, val url: String)
+private val Ink = Color(0xFFF4F6FC)
+private val Muted = Color(0xFF929CB1)
+private val Accent = Color(0xFF7893FF)
+private val Bg = Color(0xFF090D17)
+private val Panel = Color(0xFF151F32)
+private val Panel2 = Color(0xFF1C2940)
+private const val HOME = "ifie://home"
+private const val HOME_HTML = """<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><meta charset="utf-8"><style>
+*{box-sizing:border-box}body{margin:0;background:#090d17;color:#f4f6fc;font:15px system-ui,sans-serif}main{max-width:680px;margin:auto;padding:15vh 24px 50px}.brand{display:flex;justify-content:center;align-items:center;gap:12px;margin-bottom:34px}.mark{width:48px;height:48px;border-radius:17px;background:linear-gradient(135deg,#829aff,#5269dc);display:grid;place-items:center;font-size:27px;font-weight:800}.name{font-size:36px;font-weight:800;letter-spacing:-2px}form{display:flex;gap:12px;align-items:center;background:#151e30;border:1px solid #28344c;border-radius:20px;padding:9px 10px 9px 18px}input{min-width:0;flex:1;border:0;outline:0;background:transparent;color:#f4f6fc;font:inherit;padding:12px 0}button{width:44px;height:44px;border:0;border-radius:14px;background:#7893ff;color:white;font-size:21px}h2{font-size:11px;letter-spacing:1.5px;color:#8793ab;text-transform:uppercase;margin:40px 0 16px}.sites{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}a{color:inherit;text-decoration:none}.site{display:flex;align-items:center;flex-direction:column;gap:10px;padding:14px 2px}.tile{width:52px;height:52px;border-radius:18px;background:#1b2942;display:grid;place-items:center;color:#a9baff;font-size:21px;font-weight:750}.label{font-size:12px;color:#b0bad0}.hint{text-align:center;color:#69758c;font-size:12px;margin-top:48px}</style></head><body><main><div class="brand"><div class="mark">i</div><div class="name">IFIE</div></div><form action="https://www.google.com/search" method="get"><input name="q" type="search" placeholder="Search the web or enter an address"><button>⌕</button></form><h2>Speed dial</h2><div class="sites"><a class="site" href="https://google.com"><span class="tile">G</span><span class="label">Google</span></a><a class="site" href="https://youtube.com"><span class="tile">▶</span><span class="label">YouTube</span></a><a class="site" href="https://wikipedia.org"><span class="tile">W</span><span class="label">Wikipedia</span></a><a class="site" href="https://github.com"><span class="tile">⌘</span><span class="label">GitHub</span></a></div><p class="hint">A calmer way to explore the web.</p></main></body></html>"""
 
-    private lateinit var addressBar: EditText
-    private lateinit var webContainer: FrameLayout
-    private lateinit var progressBar: ProgressBar
-    private lateinit var pageTitle: TextView
-    private lateinit var tabsButton: TextView
-    private lateinit var backButton: TextView
-    private lateinit var forwardButton: TextView
-    private lateinit var securityIcon: TextView
+private data class Entry(val title: String, val url: String)
+private data class TabState(val view: WebView, val title: String, val url: String)
 
-    private val tabs = mutableListOf<BrowserTab>()
-    private val bookmarks = mutableListOf<SavedPage>()
-    private val history = mutableListOf<SavedPage>()
-    private val preferences by lazy { getSharedPreferences("ifie_browser", MODE_PRIVATE) }
-    private var currentTabIndex = -1
-    private var desktopSiteEnabled = false
-    private var mobileUserAgent: String? = null
-
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContentView(R.layout.activity_main)
-        window.statusBarColor = Color.WHITE
-        window.navigationBarColor = Color.WHITE
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR
-        bookmarks.addAll(readPages("bookmarks"))
-        history.addAll(readPages("history"))
-
-        addressBar = findViewById(R.id.address_bar)
-        webContainer = findViewById(R.id.web_container)
-        progressBar = findViewById(R.id.page_progress)
-        pageTitle = findViewById(R.id.page_title)
-        tabsButton = findViewById(R.id.tabs_button)
-        backButton = findViewById(R.id.back_button)
-        forwardButton = findViewById(R.id.forward_button)
-        securityIcon = findViewById(R.id.security_icon)
-
-        findViewById<TextView>(R.id.go_button).setOnClickListener { navigateFromAddress() }
-        backButton.setOnClickListener { currentWebView()?.let { if (it.canGoBack()) it.goBack() } }
-        forwardButton.setOnClickListener { currentWebView()?.let { if (it.canGoForward()) it.goForward() } }
-        findViewById<TextView>(R.id.home_button).setOnClickListener { showHomePage() }
-        tabsButton.setOnClickListener { showTabSwitcher() }
-        findViewById<TextView>(R.id.menu_button).setOnClickListener { showBrowserMenu(it) }
-        addressBar.setOnEditorActionListener { _, actionId, event ->
-            val enter = event?.keyCode == android.view.KeyEvent.KEYCODE_ENTER
-            if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_ACTION_SEARCH || enter) {
-                navigateFromAddress()
-                true
-            } else false
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        window.statusBarColor = android.graphics.Color.TRANSPARENT
+        window.navigationBarColor = android.graphics.Color.TRANSPARENT
+        if (Build.VERSION.SDK_INT >= 29) {
+            window.isNavigationBarContrastEnforced = false
+            window.isStatusBarContrastEnforced = false
         }
-        addressBar.setOnFocusChangeListener { _, focused -> if (focused) addressBar.post { addressBar.selectAll() } }
-        createTab()
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+        setContent { IfieApp() }
     }
+}
 
-    private fun readPages(key: String): List<SavedPage> {
-        val pages = mutableListOf<SavedPage>()
-        try {
-            val array = JSONArray(preferences.getString(key, "[]") ?: "[]")
-            for (i in 0 until array.length()) {
-                val item = array.optJSONObject(i) ?: continue
-                val url = item.optString("url")
-                if (url.startsWith("https://") || url.startsWith("http://")) pages.add(SavedPage(item.optString("title", url), url))
+@Composable
+private fun IfieApp() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("ifie_browser", Context.MODE_PRIVATE) }
+    val tabs = remember { mutableStateListOf<TabState>() }
+    val bookmarks = remember { mutableStateListOf<Entry>().apply { addAll(readEntries(prefs, "bookmarks")) } }
+    val history = remember { mutableStateListOf<Entry>().apply { addAll(readEntries(prefs, "history")) } }
+    var active by remember { mutableIntStateOf(0) }
+    var address by remember { mutableStateOf("") }
+    var title by remember { mutableStateOf("New tab") }
+    var progress by remember { mutableIntStateOf(0) }
+    var menu by remember { mutableStateOf(false) }
+    var dialog by remember { mutableStateOf("") }
+    var desktop by remember { mutableStateOf(false) }
+    var lift by remember { mutableFloatStateOf(prefs.getFloat("bottom_lift", 12f).coerceIn(4f, 40f)) }
+    val current = tabs.getOrNull(active)
+    val animatedProgress by animateFloatAsState(progress / 100f, label = "progress")
+
+    fun createTab() {
+        lateinit var web: WebView
+        web = WebView(context).apply {
+            setBackgroundColor(android.graphics.Color.rgb(9, 13, 23))
+            settings.apply {
+                javaScriptEnabled = true
+                domStorageEnabled = true
+                loadsImagesAutomatically = true
+                cacheMode = WebSettings.LOAD_DEFAULT
+                builtInZoomControls = false
+                displayZoomControls = false
+                mediaPlaybackRequiresUserGesture = true
+                javaScriptCanOpenWindowsAutomatically = false
+                setSupportMultipleWindows(false)
+                allowFileAccess = false
+                allowContentAccess = false
+                mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                if (Build.VERSION.SDK_INT >= 26) safeBrowsingEnabled = true
             }
-        } catch (_: Exception) {
-            preferences.edit().putString(key, "[]").apply()
-        }
-        return pages
-    }
-
-    private fun savePages(key: String, pages: List<SavedPage>) {
-        val array = JSONArray()
-        pages.forEach { array.put(JSONObject().put("title", it.title).put("url", it.url)) }
-        preferences.edit().putString(key, array.toString()).apply()
-    }
-
-    private fun createTab(initialUrl: String = HOME_URL) {
-        val webView = WebView(this)
-        webView.setBackgroundColor(Color.WHITE)
-        webView.settings.apply {
-            javaScriptEnabled = true
-            domStorageEnabled = true
-            loadsImagesAutomatically = true
-            cacheMode = WebSettings.LOAD_DEFAULT
-            builtInZoomControls = false
-            displayZoomControls = false
-            mediaPlaybackRequiresUserGesture = true
-            javaScriptCanOpenWindowsAutomatically = false
-            setSupportMultipleWindows(false)
-            allowFileAccess = false
-            allowContentAccess = false
-            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) safeBrowsingEnabled = true
-        }
-        if (mobileUserAgent == null) mobileUserAgent = webView.settings.userAgentString
-        configureUserAgent(webView)
-        webView.webViewClient = object : WebViewClient() {
-            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
-                val uri = request.url
-                val scheme = uri.scheme?.lowercase()
-                if (scheme == "http" || scheme == "https" || scheme == "about" || scheme == "data" || scheme == "blob") return false
-                return try {
-                    startActivity(Intent(Intent.ACTION_VIEW, uri))
-                    true
-                } catch (_: Exception) {
-                    Toast.makeText(this@MainActivity, "No compatible app can open this link", Toast.LENGTH_SHORT).show()
-                    true
+            webViewClient = object : WebViewClient() {
+                override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                    val uri = request.url
+                    if (uri.scheme == "http" || uri.scheme == "https" || uri.scheme == "about" || uri.scheme == "data" || uri.scheme == "blob") return false
+                    return try { context.startActivity(Intent(Intent.ACTION_VIEW, uri)); true } catch (_: Exception) { true }
+                }
+                override fun onPageFinished(view: WebView, url: String?) {
+                    val actual = url ?: ""
+                    val safeUrl = if (actual.startsWith("https://ifie.local")) HOME else actual
+                    val pageTitle = if (safeUrl == HOME) "New tab" else view.title?.takeIf { it.isNotBlank() } ?: safeUrl
+                    val index = tabs.indexOfFirst { it.view === view }
+                    if (index >= 0) tabs[index] = tabs[index].copy(title = pageTitle, url = safeUrl)
+                    if (index == active) {
+                        title = pageTitle
+                        address = safeUrl.takeUnless { it == HOME }.orEmpty()
+                    }
+                    if (safeUrl.startsWith("http")) {
+                        history.removeAll { it.url == safeUrl }
+                        history.add(0, Entry(pageTitle, safeUrl))
+                        while (history.size > 250) history.removeAt(history.lastIndex)
+                        saveEntries(prefs, "history", history)
+                    }
                 }
             }
-
-            override fun onPageStarted(view: WebView, url: String?, favicon: android.graphics.Bitmap?) {
-                super.onPageStarted(view, url, favicon)
-                val tab = tabFor(view) ?: return
-                tab.url = if ((url ?: "").startsWith(HOME_BASE)) HOME_URL else url ?: tab.url
-                if (view == currentWebView()) {
-                    addressBar.setText(if (tab.url == HOME_URL) "" else tab.url)
-                    updateSecurityIndicator(tab.url)
-                    progressBar.visibility = View.VISIBLE
-                }
-                updateNavigationControls()
+            webChromeClient = object : WebChromeClient() {
+                override fun onProgressChanged(view: WebView, value: Int) { if (tabs.getOrNull(active)?.view === view) progress = value }
             }
-
-            override fun onPageFinished(view: WebView, url: String?) {
-                super.onPageFinished(view, url)
-                val tab = tabFor(view) ?: return
-                tab.url = if ((url ?: "").startsWith(HOME_BASE)) HOME_URL else url ?: tab.url
-                tab.title = if (tab.url == HOME_URL) "New tab" else view.title?.takeIf { it.isNotBlank() } ?: tab.url
-                if (tab.url != HOME_URL) addToHistory(tab.title, tab.url)
-                if (view == currentWebView()) {
-                    addressBar.setText(if (tab.url == HOME_URL) "" else tab.url)
-                    pageTitle.text = tab.title
-                    progressBar.visibility = View.GONE
-                    updateSecurityIndicator(tab.url)
-                }
-                updateNavigationControls()
-            }
+            setDownloadListener(DownloadListener { url, agent, disposition, mime, _ ->
+                try {
+                    val request = DownloadManager.Request(Uri.parse(url)).apply {
+                        setMimeType(mime)
+                        if (agent.isNotBlank()) addRequestHeader("User-Agent", agent)
+                        setTitle(URLUtil.guessFileName(url, disposition, mime))
+                        setDescription("Downloading with IFIE")
+                        setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                        setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, URLUtil.guessFileName(url, disposition, mime))
+                    }
+                    (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
+                    Toast.makeText(context, "Download started", Toast.LENGTH_SHORT).show()
+                } catch (error: Exception) { Toast.makeText(context, "Download failed: ${error.localizedMessage}", Toast.LENGTH_LONG).show() }
+            })
         }
-        webView.webChromeClient = object : WebChromeClient() {
-            override fun onProgressChanged(view: WebView, progress: Int) {
-                if (view == currentWebView()) {
-                    progressBar.progress = progress
-                    progressBar.visibility = if (progress in 1..99) View.VISIBLE else View.GONE
-                }
-            }
-            override fun onReceivedTitle(view: WebView, title: String?) {
-                val tab = tabFor(view) ?: return
-                if (!title.isNullOrBlank()) tab.title = title
-                if (view == currentWebView()) pageTitle.text = tab.title
-            }
+        tabs.add(TabState(web, "New tab", HOME))
+        active = tabs.lastIndex
+        title = "New tab"
+        address = ""
+        web.loadDataWithBaseURL("https://ifie.local/", HOME_HTML, "text/html", "UTF-8", null)
+    }
+
+    fun navigate(raw: String) {
+        val value = raw.trim()
+        if (value.isEmpty()) return
+        val target = when {
+            value.startsWith("https://", true) || value.startsWith("http://", true) -> value
+            value.contains("://") -> value
+            !value.contains(" ") && android.util.Patterns.WEB_URL.matcher(value).matches() -> "https://$value"
+            else -> "https://www.google.com/search?q=" + Uri.encode(value)
         }
-        webView.setDownloadListener(DownloadListener { url, agent, disposition, mime, _ -> startDownload(url, agent, disposition, mime) })
-        tabs.add(BrowserTab(webView, url = initialUrl))
-        webContainer.addView(webView, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
-        switchToTab(tabs.lastIndex)
-        if (initialUrl == HOME_URL) loadHomeInto(webView) else webView.loadUrl(initialUrl)
+        current?.view?.loadUrl(target)
+        address = target
     }
-
-    private fun loadHomeInto(webView: WebView) {
-        webView.loadDataWithBaseURL(HOME_BASE, HOME_HTML, "text/html", "UTF-8", null)
+    fun home() {
+        current?.view?.loadDataWithBaseURL("https://ifie.local/", HOME_HTML, "text/html", "UTF-8", null)
+        if (current != null) tabs[active] = current.copy(title = "New tab", url = HOME)
+        title = "New tab"
+        address = ""
     }
-
-    private fun showHomePage() {
-        val tab = tabs.getOrNull(currentTabIndex) ?: return
-        tab.url = HOME_URL
-        tab.title = "New tab"
-        loadHomeInto(tab.webView)
-        addressBar.setText("")
-        pageTitle.text = "New tab"
-        updateSecurityIndicator(HOME_URL)
-    }
-
-    private fun navigateFromAddress() {
-        val raw = addressBar.text.toString().trim()
-        if (raw.isEmpty()) return
-        val destination = when {
-            raw.startsWith("https://", true) || raw.startsWith("http://", true) -> raw
-            raw.contains("://") -> raw
-            !raw.contains(" ") && (android.util.Patterns.WEB_URL.matcher(raw).matches() || raw.startsWith("localhost")) -> "https://$raw"
-            else -> "https://www.google.com/search?q=${Uri.encode(raw)}"
-        }
-        currentWebView()?.loadUrl(destination)
-        addressBar.clearFocus()
-    }
-
-    private fun switchToTab(index: Int) {
+    fun closeTab(index: Int) {
         if (index !in tabs.indices) return
-        currentTabIndex = index
-        tabs.forEachIndexed { i, tab -> tab.webView.visibility = if (i == index) View.VISIBLE else View.GONE }
-        val tab = tabs[index]
-        addressBar.setText(if (tab.url == HOME_URL) "" else tab.url)
-        pageTitle.text = tab.title
-        updateSecurityIndicator(tab.url)
-        updateNavigationControls()
+        if (tabs.size == 1) { home(); return }
+        tabs[index].view.stopLoading()
+        tabs[index].view.destroy()
+        tabs.removeAt(index)
+        active = (if (index <= active) active - 1 else active).coerceIn(0, tabs.lastIndex)
+        title = tabs[active].title
+        address = tabs[active].url.takeUnless { it == HOME }.orEmpty()
     }
-
-    private fun closeCurrentTab() {
-        if (tabs.isEmpty()) return
-        if (tabs.size == 1) {
-            showHomePage()
-            return
+    fun bookmark() {
+        val tab = current ?: return
+        if (!tab.url.startsWith("http")) return
+        if (bookmarks.none { it.url == tab.url }) {
+            bookmarks.add(0, Entry(tab.title, tab.url))
+            saveEntries(prefs, "bookmarks", bookmarks)
         }
-        val removed = tabs.removeAt(currentTabIndex)
-        webContainer.removeView(removed.webView)
-        removed.webView.stopLoading()
-        removed.webView.destroy()
-        currentTabIndex = (currentTabIndex - 1).coerceAtLeast(0)
-        switchToTab(currentTabIndex)
+        Toast.makeText(context, "Bookmark saved", Toast.LENGTH_SHORT).show()
     }
 
-    private fun showTabSwitcher() {
-        if (tabs.isEmpty()) {
-            createTab()
-            return
-        }
-        val labels = tabs.mapIndexed { index, tab ->
-            "${if (index == currentTabIndex) "● " else ""}${index + 1}. ${tab.title.ifBlank { "New tab" }}"
-        }.toTypedArray()
-        AlertDialog.Builder(this).setTitle("Your tabs · ${tabs.size}")
-            .setItems(labels) { _, which -> switchToTab(which) }
-            .setPositiveButton("＋ New tab") { _, _ -> createTab() }
-            .setNegativeButton("Close current") { _, _ -> closeCurrentTab() }.show()
+    LaunchedEffect(Unit) { if (tabs.isEmpty()) createTab() }
+    DisposableEffect(Unit) { onDispose { tabs.forEach { it.view.stopLoading(); it.view.destroy() } } }
+    BackHandler(enabled = current != null) {
+        if (current?.view?.canGoBack() == true) current.view.goBack() else if (tabs.size > 1) closeTab(active) else home()
     }
 
-    private fun showBrowserMenu(anchor: View) {
-        val popup = PopupMenu(this, anchor)
-        popup.menu.add(Menu.NONE, 1, 1, "New tab")
-        popup.menu.add(Menu.NONE, 2, 2, "Reload")
-        popup.menu.add(Menu.NONE, 3, 3, if (desktopSiteEnabled) "Mobile site" else "Desktop site")
-        popup.menu.add(Menu.NONE, 4, 4, "Add bookmark")
-        popup.menu.add(Menu.NONE, 5, 5, "Bookmarks")
-        popup.menu.add(Menu.NONE, 6, 6, "History")
-        popup.menu.add(Menu.NONE, 7, 7, "Share page")
-        popup.menu.add(Menu.NONE, 8, 8, "Copy link")
-        popup.menu.add(Menu.NONE, 9, 9, "Clear browsing history")
-        popup.menu.add(Menu.NONE, 10, 10, "About IFIE")
-        popup.setOnMenuItemClickListener { item ->
-            when (item.itemId) {
-                1 -> createTab()
-                2 -> currentWebView()?.reload()
-                3 -> toggleDesktopSite()
-                4 -> addCurrentBookmark()
-                5 -> showSavedPages(bookmarks, "Bookmarks")
-                6 -> showSavedPages(history, "History")
-                7 -> shareCurrentPage()
-                8 -> copyCurrentPage()
-                9 -> confirmClearHistory()
-                10 -> AlertDialog.Builder(this).setTitle("IFIE Browser")
-                    .setMessage("IFIE is a lightweight Android browser built with Kotlin and Android System WebView. Version 0.2.0.")
-                    .setPositiveButton("OK", null).show()
+    MaterialTheme(colorScheme = darkColorScheme(primary = Accent, background = Bg, surface = Panel, onSurface = Ink, onBackground = Ink, secondary = Muted)) {
+        Box(Modifier.fillMaxSize().background(Bg)) {
+            Column(Modifier.fillMaxSize().statusBarsPadding()) {
+                Row(Modifier.fillMaxWidth().height(54.dp).padding(horizontal = 20.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(32.dp).clip(RoundedCornerShape(11.dp)).background(Accent), contentAlignment = Alignment.Center) { Text("i", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold) }
+                    Spacer(Modifier.width(10.dp))
+                    Text("IFIE", color = Ink, fontSize = 21.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp)
+                    Spacer(Modifier.weight(1f))
+                    Text(title, color = Muted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp).height(52.dp).clip(RoundedCornerShape(18.dp)).background(Panel).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(if (current?.url?.startsWith("https://") == true) "●" else "⌕", color = if (current?.url?.startsWith("https://") == true) Color(0xFF55D6A1) else Muted)
+                    Spacer(Modifier.width(10.dp))
+                    BasicTextField(value = address, onValueChange = { address = it }, modifier = Modifier.weight(1f), singleLine = true, textStyle = TextStyle(color = Ink, fontSize = 14.sp), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { navigate(address) }), decorationBox = { inner -> Box { if (address.isEmpty()) Text("Search or enter address", color = Muted, fontSize = 14.sp); inner() } })
+                    Spacer(Modifier.width(8.dp))
+                    Text("→", color = Accent, fontSize = 22.sp, modifier = Modifier.clickable { navigate(address) })
+                }
+                AnimatedVisibility(progress in 1..99) {
+                    Box(Modifier.fillMaxWidth().height(2.dp).background(Panel2)) { Box(Modifier.fillMaxWidth(animatedProgress).height(2.dp).background(Accent)) }
+                }
+                Box(Modifier.fillMaxSize()) {
+                    if (current != null && current.url != HOME) {
+                        AndroidView(factory = { (current.view.parent as? ViewGroup)?.removeView(current.view); current.view }, modifier = Modifier.fillMaxSize())
+                    } else {
+                        Column(Modifier.fillMaxSize().padding(horizontal = 25.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+                            Box(Modifier.size(64.dp).clip(RoundedCornerShape(22.dp)).background(Accent), contentAlignment = Alignment.Center) { Text("i", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.ExtraBold) }
+                            Spacer(Modifier.height(12.dp))
+                            Text("IFIE", color = Ink, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp)
+                            Text("A calmer way to explore the web.", color = Muted, fontSize = 13.sp)
+                            Spacer(Modifier.height(34.dp))
+                            Text("SPEED DIAL", color = Muted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.height(16.dp))
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                                listOf(Triple("G", "Google", "https://google.com"), Triple("▶", "YouTube", "https://youtube.com"), Triple("W", "Wikipedia", "https://wikipedia.org"), Triple("⌘", "GitHub", "https://github.com")).forEach { item ->
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { navigate(item.third) }) {
+                                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(17.dp)).background(Panel2), contentAlignment = Alignment.Center) { Text(item.first, color = Accent, fontSize = 21.sp, fontWeight = FontWeight.Bold) }
+                                        Spacer(Modifier.height(8.dp)); Text(item.second, color = Muted, fontSize = 10.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
-            true
-        }
-        popup.show()
-    }
-
-    private fun addToHistory(title: String, url: String) {
-        if (!url.startsWith("http://") && !url.startsWith("https://")) return
-        history.removeAll { it.url == url }
-        history.add(0, SavedPage(title, url))
-        if (history.size > 250) history.removeAt(history.lastIndex)
-        savePages("history", history)
-    }
-
-    private fun addCurrentBookmark() {
-        val tab = tabs.getOrNull(currentTabIndex) ?: return
-        if (tab.url == HOME_URL || (!tab.url.startsWith("http://") && !tab.url.startsWith("https://"))) {
-            Toast.makeText(this, "Open a webpage before bookmarking", Toast.LENGTH_SHORT).show()
-            return
-        }
-        if (bookmarks.any { it.url == tab.url }) {
-            Toast.makeText(this, "Already bookmarked", Toast.LENGTH_SHORT).show()
-            return
-        }
-        bookmarks.add(0, SavedPage(tab.title, tab.url))
-        savePages("bookmarks", bookmarks)
-        Toast.makeText(this, "Bookmark saved", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun showSavedPages(pages: List<SavedPage>, heading: String) {
-        if (pages.isEmpty()) {
-            AlertDialog.Builder(this).setTitle(heading).setMessage("Nothing here yet.").setPositiveButton("OK", null).show()
-            return
-        }
-        val labels = pages.map { "${it.title}\n${it.url}" }.toTypedArray()
-        AlertDialog.Builder(this).setTitle(heading).setItems(labels) { _, which ->
-            currentWebView()?.loadUrl(pages[which].url)
-        }.setNeutralButton("Done", null).show()
-    }
-
-    private fun confirmClearHistory() {
-        AlertDialog.Builder(this).setTitle("Clear browsing history?")
-            .setMessage("This removes the saved history list on this device. It does not clear cookies or website data.")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Clear") { _, _ ->
-                history.clear()
-                savePages("history", history)
-                Toast.makeText(this, "History cleared", Toast.LENGTH_SHORT).show()
-            }.show()
-    }
-
-    private fun toggleDesktopSite() {
-        desktopSiteEnabled = !desktopSiteEnabled
-        tabs.forEach {
-            configureUserAgent(it.webView)
-            it.webView.settings.useWideViewPort = desktopSiteEnabled
-            it.webView.settings.loadWithOverviewMode = desktopSiteEnabled
-        }
-        currentWebView()?.reload()
-    }
-
-    private fun configureUserAgent(webView: WebView) {
-        webView.settings.userAgentString = if (desktopSiteEnabled) {
-            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-        } else mobileUserAgent
-    }
-
-    private fun updateSecurityIndicator(url: String) {
-        val secure = url.startsWith("https://")
-        securityIcon.text = if (secure) "●" else if (url == HOME_URL) "⌕" else "○"
-        securityIcon.setTextColor(if (secure) Color.rgb(22, 163, 106) else Color.rgb(126, 137, 153))
-    }
-
-    private fun shareCurrentPage() {
-        val tab = tabs.getOrNull(currentTabIndex) ?: return
-        if (tab.url == HOME_URL) return
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, tab.url)
-        }
-        startActivity(Intent.createChooser(send, "Share page"))
-    }
-
-    private fun copyCurrentPage() {
-        val tab = tabs.getOrNull(currentTabIndex) ?: return
-        if (tab.url == HOME_URL) return
-        val clipboard = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
-        clipboard.setPrimaryClip(ClipData.newPlainText("IFIE page URL", tab.url))
-        Toast.makeText(this, "Link copied", Toast.LENGTH_SHORT).show()
-    }
-
-    private fun startDownload(url: String, agent: String, disposition: String, mimeType: String) {
-        try {
-            val request = DownloadManager.Request(Uri.parse(url)).apply {
-                setMimeType(mimeType)
-                if (agent.isNotBlank()) addRequestHeader("User-Agent", agent)
-                setTitle(URLUtil.guessFileName(url, disposition, mimeType))
-                setDescription("Downloading with IFIE")
-                setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
-                setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, URLUtil.guessFileName(url, disposition, mimeType))
+            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = lift.dp).fillMaxWidth().height(62.dp).clip(RoundedCornerShape(23.dp)).background(Color(0xF21A2438)).padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
+                NavItem("‹", "Back", current?.view?.canGoBack() == true) { current?.view?.goBack() }
+                NavItem("›", "Forward", current?.view?.canGoForward() == true) { current?.view?.goForward() }
+                NavItem("⌂", "Home") { home() }
+                NavItem("▢", "Tabs ${tabs.size}") { dialog = "tabs" }
+                Box {
+                    NavItem("⋯", "Menu") { menu = true }
+                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(Panel)) {
+                        listOf("New tab", "Reload", "Add bookmark", "Bookmarks", "History", "Desktop site", "Settings", "Share page", "Copy link").forEach { action ->
+                            DropdownMenuItem(text = { Text(action, color = Ink) }, onClick = {
+                                menu = false
+                                when (action) {
+                                    "New tab" -> createTab()
+                                    "Reload" -> current?.view?.reload()
+                                    "Add bookmark" -> bookmark()
+                                    "Bookmarks" -> dialog = "bookmarks"
+                                    "History" -> dialog = "history"
+                                    "Desktop site" -> {
+                                        desktop = !desktop
+                                        current?.view?.settings?.apply {
+                                            userAgentString = if (desktop) "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36" else WebSettings.getDefaultUserAgent(context)
+                                            useWideViewPort = desktop
+                                            loadWithOverviewMode = desktop
+                                        }
+                                        current?.view?.reload()
+                                    }
+                                    "Settings" -> dialog = "settings"
+                                    "Share page" -> if (current?.url?.startsWith("http") == true) context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, current.url) }, "Share page"))
+                                    "Copy link" -> if (current?.url?.startsWith("http") == true) {
+                                        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("IFIE URL", current.url))
+                                        Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            })
+                        }
+                    }
+                }
             }
-            (getSystemService(DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
-            Toast.makeText(this, "Download started", Toast.LENGTH_SHORT).show()
-        } catch (error: Exception) {
-            Toast.makeText(this, "Download failed: ${error.localizedMessage}", Toast.LENGTH_LONG).show()
+        }
+        when (dialog) {
+            "tabs" -> AlertDialog(onDismissRequest = { dialog = "" }, containerColor = Panel, title = { Text("Open tabs · ${tabs.size}", color = Ink) }, text = {
+                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    tabs.forEachIndexed { index, tab ->
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (index == active) Panel2 else Color.Transparent).clickable { active = index; title = tab.title; address = tab.url.takeUnless { it == HOME }.orEmpty(); dialog = "" }.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) { Text(tab.title, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(tab.url, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            Text("×", color = Muted, fontSize = 20.sp, modifier = Modifier.clickable { closeTab(index) }.padding(horizontal = 8.dp))
+                        }
+                    }
+                }
+            }, confirmButton = { Button(onClick = { createTab(); dialog = "" }) { Text("New tab") } }, dismissButton = { TextButton(onClick = { dialog = "" }) { Text("Done") } })
+            "bookmarks", "history" -> {
+                val list = if (dialog == "bookmarks") bookmarks else history
+                AlertDialog(onDismissRequest = { dialog = "" }, containerColor = Panel, title = { Text(if (dialog == "bookmarks") "Bookmarks" else "History", color = Ink) }, text = {
+                    if (list.isEmpty()) Text("Nothing here yet.", color = Muted) else Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        list.take(25).forEach { entry -> Column(Modifier.fillMaxWidth().clickable { navigate(entry.url); dialog = "" }.padding(8.dp)) { Text(entry.title, color = Ink, maxLines = 1); Text(entry.url, color = Muted, fontSize = 10.sp, maxLines = 1) } }
+                    }
+                }, confirmButton = { TextButton(onClick = { dialog = "" }) { Text("Close") } })
+            }
+            "settings" -> AlertDialog(onDismissRequest = { dialog = "" }, containerColor = Panel, title = { Text("Browser settings", color = Ink) }, text = {
+                Column {
+                    Text("Bottom bar lift", color = Ink, fontWeight = FontWeight.SemiBold)
+                    Text("${lift.toInt()} dp above Android navigation area", color = Muted, fontSize = 12.sp)
+                    Slider(value = lift, onValueChange = { lift = it }, valueRange = 4f..40f)
+                    Text("System gesture and navigation insets are applied automatically.", color = Muted, fontSize = 12.sp)
+                }
+            }, confirmButton = { Button(onClick = { prefs.edit().putFloat("bottom_lift", lift).apply(); dialog = "" }) { Text("Save") } })
         }
     }
+}
 
-    private fun currentWebView(): WebView? = tabs.getOrNull(currentTabIndex)?.webView
-    private fun tabFor(view: WebView): BrowserTab? = tabs.firstOrNull { it.webView == view }
-
-    private fun updateNavigationControls() {
-        val webView = currentWebView()
-        backButton.alpha = if (webView?.canGoBack() == true) 1f else 0.35f
-        forwardButton.alpha = if (webView?.canGoForward() == true) 1f else 0.35f
-        tabsButton.text = "▢ ${tabs.size}"
+@Composable
+private fun NavItem(icon: String, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Column(Modifier.width(55.dp).height(54.dp).clip(RoundedCornerShape(15.dp)).clickable(enabled = enabled, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
+        Text(icon, color = if (enabled) Ink else Muted.copy(alpha = .35f), fontSize = 23.sp, lineHeight = 25.sp)
+        Text(label, color = if (enabled) Muted else Muted.copy(alpha = .35f), fontSize = 8.sp, maxLines = 1)
     }
+}
 
-    @Deprecated("Deprecated in Android API; kept for broad device compatibility")
-    override fun onBackPressed() {
-        val webView = currentWebView()
-        if (webView?.canGoBack() == true) webView.goBack()
-        else if (tabs.size > 1) closeCurrentTab()
-        else super.onBackPressed()
-    }
-
-    override fun onDestroy() {
-        tabs.forEach {
-            it.webView.stopLoading()
-            it.webView.destroy()
+private fun readEntries(prefs: android.content.SharedPreferences, key: String): List<Entry> {
+    val entries = mutableListOf<Entry>()
+    return try {
+        val array = JSONArray(prefs.getString(key, "[]") ?: "[]")
+        for (i in 0 until array.length()) {
+            val item = array.optJSONObject(i) ?: continue
+            val url = item.optString("url")
+            if (url.startsWith("http://") || url.startsWith("https://")) entries.add(Entry(item.optString("title", url), url))
         }
-        tabs.clear()
-        super.onDestroy()
-    }
+        entries
+    } catch (_: Exception) { entries }
+}
 
-    companion object {
-        private const val HOME_URL = "ifie://home"
-        private const val HOME_BASE = "https://ifie.local/"
-        private val HOME_HTML = """
-            <!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"><meta charset="utf-8">
-            <title>New tab · IFIE</title><style>
-            :root{color-scheme:light;--ink:#172033;--muted:#778398;--blue:#246bfd;--line:#e8edf5;--surface:#f5f7fb}
-            *{box-sizing:border-box}body{margin:0;background:#fff;color:var(--ink);font:15px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
-            main{max-width:620px;margin:0 auto;padding:15vh 22px 36px}.brand{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:34px}
-            .mark{width:38px;height:38px;border-radius:13px;background:var(--blue);color:#fff;display:grid;place-items:center;font-weight:800;font-size:22px;box-shadow:0 7px 20px #246bfd35}
-            .name{font-size:29px;font-weight:750;letter-spacing:-1.4px}form{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:18px;padding:7px 8px 7px 16px;box-shadow:0 8px 28px #1a2b4810;background:#fff}
-            input{border:0;outline:0;flex:1;min-width:0;font:inherit;font-size:15px;color:var(--ink);padding:9px 0}
-            button{border:0;background:var(--blue);color:#fff;border-radius:12px;width:42px;height:42px;font-size:20px}
-            h2{font-size:12px;text-transform:uppercase;letter-spacing:1.1px;color:var(--muted);font-weight:700;margin:38px 0 15px}
-            .sites{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}a{color:inherit;text-decoration:none}
-            .site{display:flex;flex-direction:column;align-items:center;gap:9px;padding:14px 4px;border-radius:16px}.site:active{background:var(--surface)}
-            .tile{width:48px;height:48px;border-radius:16px;background:var(--surface);display:grid;place-items:center;font-size:19px;font-weight:700;color:var(--blue)}
-            .label{font-size:12px;color:#566278}.hint{text-align:center;color:#a0a9b8;font-size:12px;margin-top:48px}
-            @media(min-height:850px){main{padding-top:19vh}}</style></head><body><main>
-            <div class="brand"><div class="mark">i</div><div class="name">IFIE</div></div>
-            <form action="https://www.google.com/search" method="get"><input name="q" type="search" placeholder="Search the web or enter a URL" autocomplete="off"><button type="submit" aria-label="Search">⌕</button></form>
-            <h2>Quick access</h2><div class="sites">
-            <a class="site" href="https://www.google.com"><span class="tile">G</span><span class="label">Google</span></a>
-            <a class="site" href="https://www.youtube.com"><span class="tile">▶</span><span class="label">YouTube</span></a>
-            <a class="site" href="https://www.wikipedia.org"><span class="tile">W</span><span class="label">Wikipedia</span></a>
-            <a class="site" href="https://github.com"><span class="tile">⌘</span><span class="label">GitHub</span></a>
-            </div><p class="hint">A calmer way to explore the web.</p></main></body></html>
-        """.trimIndent()
-    }
+private fun saveEntries(prefs: android.content.SharedPreferences, key: String, entries: List<Entry>) {
+    val array = JSONArray()
+    entries.forEach { array.put(JSONObject().put("title", it.title).put("url", it.url)) }
+    prefs.edit().putString(key, array.toString()).apply()
 }
