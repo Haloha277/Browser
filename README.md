@@ -29,3 +29,11 @@ Modern Android browser built with Kotlin, Jetpack Compose, and Android System We
 Run: gradle --no-daemon :app:assembleDebug
 
 The Gradle build copies the APK to build-outputs/app-debug.apk. GitHub Actions validates the APK ZIP structure and required Android entries.
+
+
+## IFIE 0.4.0
+
+- Rebuilt the new-tab experience as a scrollable dashboard with a gradient hero, speed dial, bookmarks, and recent pages.
+- Floating navigation bar can be dragged vertically and its position is saved locally.
+- Native Android WebView engine with JavaScript, DOM storage, Safe Browsing, downloads, history, bookmarks, and desktop mode.
+- Debug APK is copied to `build-outputs/app-debug.apk` and validated in CI before upload.
