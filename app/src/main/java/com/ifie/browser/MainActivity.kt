@@ -109,6 +109,7 @@ private fun IfieApp() {
     var active by remember { mutableIntStateOf(0) }
     var address by remember { mutableStateOf("") }
     var addressFocused by remember { mutableStateOf(false) }
+    var libraryQuery by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("New tab") }
     var progress by remember { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
@@ -388,12 +389,59 @@ private fun IfieApp() {
                 }
             }
             "bookmarks", "history" -> {
-                val list = if (dialog == "bookmarks") bookmarks else history
-                AlertDialog(onDismissRequest = { dialog = "" }, containerColor = Panel, title = { Text(if (dialog == "bookmarks") "Bookmarks" else "History", color = Ink) }, text = {
-                    if (list.isEmpty()) Text("Nothing here yet.", color = Muted) else Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        list.take(25).forEach { entry -> Column(Modifier.fillMaxWidth().clickable { navigate(entry.url); dialog = "" }.padding(8.dp)) { Text(entry.title, color = Ink, maxLines = 1); Text(entry.url, color = Muted, fontSize = 10.sp, maxLines = 1) } }
+                val isBookmarks = dialog == "bookmarks"
+                val entries = if (isBookmarks) bookmarks.toList() else history.toList()
+                val filtered = entries.filter { it.title.contains(libraryQuery, true) || it.url.contains(libraryQuery, true) }
+                Dialog(onDismissRequest = { dialog = "" }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                    Surface(Modifier.fillMaxWidth().fillMaxHeight(.9f).padding(horizontal = 12.dp, vertical = 18.dp), shape = RoundedCornerShape(28.dp), color = Panel) {
+                        Column(Modifier.fillMaxSize().padding(20.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(if (isBookmarks) "Bookmarks" else "History", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                    Text(entries.size.toString() + if (isBookmarks) " saved pages" else " recent pages", color = Muted, fontSize = 11.sp)
+                                }
+                                if (!isBookmarks && history.isNotEmpty()) Text("CLEAR", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { history.clear(); saveEntries(prefs, "history", history) }.padding(10.dp))
+                                Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(Panel2).clickable { dialog = "" }, contentAlignment = Alignment.Center) { Text("×", color = Ink, fontSize = 23.sp) }
+                            }
+                            Spacer(Modifier.height(18.dp))
+                            Row(Modifier.fillMaxWidth().height(46.dp).clip(RoundedCornerShape(14.dp)).background(Panel2).padding(horizontal = 13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("⌕", color = Muted, fontSize = 20.sp)
+                                Spacer(Modifier.width(9.dp))
+                                BasicTextField(value = libraryQuery, onValueChange = { libraryQuery = it }, modifier = Modifier.weight(1f), singleLine = true, textStyle = TextStyle(color = Ink, fontSize = 13.sp), decorationBox = { inner -> Box { if (libraryQuery.isEmpty()) Text("Search " + if (isBookmarks) "bookmarks" else "history", color = Muted, fontSize = 13.sp); inner() } })
+                                if (libraryQuery.isNotEmpty()) Text("×", color = Muted, modifier = Modifier.clickable { libraryQuery = "" })
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            if (filtered.isEmpty()) {
+                                Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        Text(if (isBookmarks) "☆" else "◷", color = Muted, fontSize = 34.sp)
+                                        Text(if (entries.isEmpty()) "Nothing saved yet" else "No matching pages", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                        Text(if (isBookmarks) "Save a page to find it here later." else "Pages you visit will appear here.", color = Muted, fontSize = 11.sp)
+                                    }
+                                }
+                            } else {
+                                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                    filtered.forEach { entry ->
+                                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Panel2).clickable { navigate(entry.url); dialog = "" }.padding(horizontal = 12.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                            Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF26395B)), contentAlignment = Alignment.Center) { Text(entry.title.take(1).uppercase(), color = Accent, fontWeight = FontWeight.Bold) }
+                                            Spacer(Modifier.width(11.dp))
+                                            Column(Modifier.weight(1f)) {
+                                                Text(entry.title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                                Text(entry.url, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                            }
+                                            Text("×", color = Muted, fontSize = 20.sp, modifier = Modifier.clickable {
+                                                if (isBookmarks) { bookmarks.removeAll { it.url == entry.url }; saveEntries(prefs, "bookmarks", bookmarks) }
+                                                else { history.removeAll { it.url == entry.url }; saveEntries(prefs, "history", history) }
+                                            }.padding(start = 12.dp, end = 3.dp))
+                                        }
+                                    }
+                                }
+                            }
+                            Spacer(Modifier.height(12.dp))
+                            OutlinedButton(onClick = { dialog = "" }, modifier = Modifier.fillMaxWidth().height(48.dp), shape = RoundedCornerShape(15.dp)) { Text("Done") }
+                        }
                     }
-                }, confirmButton = { TextButton(onClick = { dialog = "" }) { Text("Close") } })
+                }
             }
             "settings" -> Dialog(onDismissRequest = { dialog = "" }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
                 Surface(Modifier.fillMaxWidth().fillMaxHeight(.9f).padding(horizontal = 12.dp, vertical = 18.dp), shape = RoundedCornerShape(28.dp), color = Panel) {
