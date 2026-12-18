@@ -44,6 +44,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONArray
@@ -254,7 +256,7 @@ private fun IfieApp() {
                     }
                 }
             }
-            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = lift.dp).fillMaxWidth().height(62.dp).clip(RoundedCornerShape(23.dp)).background(Color(0xF21A2438)).padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
+            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = lift.dp).fillMaxWidth().height(62.dp).clip(RoundedCornerShape(23.dp)).background(Color(0xF21A2438)).pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); lift = (lift - drag.y).coerceIn(4f, 72f); prefs.edit().putFloat("bottom_lift", lift).apply() } }.padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                 NavItem("‹", "Back", current?.view?.canGoBack() == true) { current?.view?.goBack() }
                 NavItem("›", "Forward", current?.view?.canGoForward() == true) { current?.view?.goForward() }
                 NavItem("⌂", "Home") { home() }
@@ -314,10 +316,11 @@ private fun IfieApp() {
             }
             "settings" -> AlertDialog(onDismissRequest = { dialog = "" }, containerColor = Panel, title = { Text("Browser settings", color = Ink) }, text = {
                 Column {
-                    Text("Bottom bar lift", color = Ink, fontWeight = FontWeight.SemiBold)
+                    Text("Bottom bar position", color = Ink, fontWeight = FontWeight.SemiBold)
+                    Text("Drag the bottom bar up or down anywhere on the bar to reposition it.", color = Muted, fontSize = 12.sp)
                     Text("${lift.toInt()} dp above Android navigation area", color = Muted, fontSize = 12.sp)
-                    Slider(value = lift, onValueChange = { lift = it }, valueRange = 4f..40f)
-                    Text("System gesture and navigation insets are applied automatically.", color = Muted, fontSize = 12.sp)
+                    Slider(value = lift, onValueChange = { lift = it }, valueRange = 4f..72f)
+                    Text("Position is saved automatically when dragged. Android navigation insets remain respected.", color = Muted, fontSize = 12.sp)
                 }
             }, confirmButton = { Button(onClick = { prefs.edit().putFloat("bottom_lift", lift).apply(); dialog = "" }) { Text("Save") } })
         }
