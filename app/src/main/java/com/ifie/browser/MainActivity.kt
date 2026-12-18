@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Tab
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -107,6 +108,7 @@ private fun IfieApp() {
     val history = remember { mutableStateListOf<Entry>().apply { addAll(readEntries(prefs, "history")) } }
     var active by remember { mutableIntStateOf(0) }
     var address by remember { mutableStateOf("") }
+    var addressFocused by remember { mutableStateOf(false) }
     var title by remember { mutableStateOf("New tab") }
     var progress by remember { mutableIntStateOf(0) }
     var menu by remember { mutableStateOf(false) }
@@ -245,7 +247,7 @@ private fun IfieApp() {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 5.dp).height(52.dp).clip(RoundedCornerShape(18.dp)).background(Panel).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
                     Text(if (current?.url?.startsWith("https://") == true) "●" else "⌕", color = if (current?.url?.startsWith("https://") == true) Color(0xFF55D6A1) else Muted)
                     Spacer(Modifier.width(10.dp))
-                    BasicTextField(value = address, onValueChange = { address = it }, modifier = Modifier.weight(1f), singleLine = true, textStyle = TextStyle(color = Ink, fontSize = 14.sp), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { navigate(address) }), decorationBox = { inner -> Box { if (address.isEmpty()) Text("Search or enter address", color = Muted, fontSize = 14.sp); inner() } })
+                    BasicTextField(value = address, onValueChange = { address = it }, modifier = Modifier.weight(1f).onFocusChanged { addressFocused = it.isFocused }, singleLine = true, textStyle = TextStyle(color = Ink, fontSize = 14.sp), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { navigate(address) }), decorationBox = { inner -> Box { if (address.isEmpty()) Text("Search or enter address", color = Muted, fontSize = 14.sp); inner() } })
                     Spacer(Modifier.width(8.dp))
                     Text("→", color = Accent, fontSize = 22.sp, modifier = Modifier.clickable { navigate(address) })
                 }
