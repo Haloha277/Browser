@@ -16,6 +16,7 @@ import android.webkit.URLUtil
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebSettings
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Toast
@@ -492,6 +493,7 @@ private fun IfieApp() {
                                     saveEntries(prefs, "history", history)
                                     CookieManager.getInstance().removeAllCookies(null)
                                     CookieManager.getInstance().flush()
+                                    WebStorage.getInstance().deleteAllData()
                                     Toast.makeText(context, "Browsing data cleared", Toast.LENGTH_SHORT).show()
                                 }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Clear browsing data") }
                             }
