@@ -249,7 +249,23 @@ private fun IfieApp() {
                     Spacer(Modifier.width(10.dp))
                     BasicTextField(value = address, onValueChange = { address = it }, modifier = Modifier.weight(1f).onFocusChanged { addressFocused = it.isFocused }, singleLine = true, textStyle = TextStyle(color = Ink, fontSize = 14.sp), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go), keyboardActions = KeyboardActions(onGo = { navigate(address) }), decorationBox = { inner -> Box { if (address.isEmpty()) Text("Search or enter address", color = Muted, fontSize = 14.sp); inner() } })
                     Spacer(Modifier.width(8.dp))
-                    Text("→", color = Accent, fontSize = 22.sp, modifier = Modifier.clickable { navigate(address) })
+                    if (address.isNotEmpty()) Text("×", color = Muted, fontSize = 19.sp, modifier = Modifier.clickable { address = "" }.padding(horizontal = 3.dp))
+                    Text("→", color = Accent, fontSize = 22.sp, modifier = Modifier.clickable { navigate(address); addressFocused = false })
+                }
+                val suggestions = if (address.isBlank()) emptyList() else (bookmarks.toList() + history.toList()).distinctBy { it.url }.filter { it.title.contains(address, true) || it.url.contains(address, true) }.take(5)
+                AnimatedVisibility(addressFocused && suggestions.isNotEmpty()) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp).clip(RoundedCornerShape(16.dp)).background(Panel2).padding(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        suggestions.forEach { entry ->
+                            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).clickable { navigate(entry.url); addressFocused = false }.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Text("↗", color = Accent, fontSize = 17.sp)
+                                Spacer(Modifier.width(10.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(entry.title, color = Ink, fontSize = 12.sp, maxLines = 1)
+                                    Text(entry.url, color = Muted, fontSize = 10.sp, maxLines = 1)
+                                }
+                            }
+                        }
+                    }
                 }
                 AnimatedVisibility(progress in 1..99) {
                     Box(Modifier.fillMaxWidth().height(2.dp).background(Panel2)) { Box(Modifier.fillMaxWidth(animatedProgress).height(2.dp).background(Accent)) }
