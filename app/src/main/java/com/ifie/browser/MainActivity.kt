@@ -46,6 +46,11 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import org.json.JSONArray
@@ -288,16 +293,51 @@ private fun IfieApp() {
             }
         }
         when (dialog) {
-            "tabs" -> AlertDialog(onDismissRequest = { dialog = "" }, containerColor = Panel, title = { Text("Open tabs · ${tabs.size}", color = Ink) }, text = {
-                Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    tabs.forEachIndexed { index, tab ->
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(if (index == active) Panel2 else Color.Transparent).clickable { active = index; title = tab.title; address = tab.url.takeUnless { it == HOME }.orEmpty(); dialog = "" }.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Column(Modifier.weight(1f)) { Text(tab.title, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis); Text(tab.url, color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                            Text("×", color = Muted, fontSize = 20.sp, modifier = Modifier.clickable { closeTab(index) }.padding(horizontal = 8.dp))
+            "tabs" -> Dialog(onDismissRequest = { dialog = "" }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(Modifier.fillMaxWidth().fillMaxHeight(.88f).padding(horizontal = 12.dp, vertical = 20.dp), shape = RoundedCornerShape(28.dp), color = Panel) {
+                    Column(Modifier.fillMaxSize().padding(18.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Tabs", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                Text("${tabs.size} open · Private browsing ready", color = Muted, fontSize = 11.sp)
+                            }
+                            Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(Panel2).clickable { dialog = "" }, contentAlignment = Alignment.Center) { Text("×", color = Ink, fontSize = 23.sp) }
+                        }
+                        Spacer(Modifier.height(18.dp))
+                        LazyVerticalGrid(columns = GridCells.Fixed(2), modifier = Modifier.weight(1f), contentPadding = PaddingValues(bottom = 12.dp), horizontalArrangement = Arrangement.spacedBy(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                            itemsIndexed(tabs) { index, tab ->
+                                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(19.dp)).background(if (index == active) Color(0xFF26395B) else Panel2).clickable { active = index; title = tab.title; address = tab.url.takeUnless { it == HOME }.orEmpty(); dialog = "" }.padding(10.dp)) {
+                                    Box(Modifier.fillMaxWidth().height(112.dp).clip(RoundedCornerShape(12.dp)).background(Color(0xFF0E1728))) {
+                                        Column(Modifier.fillMaxSize().padding(11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                                Box(Modifier.size(7.dp).clip(RoundedCornerShape(50)).background(Accent))
+                                                Spacer(Modifier.width(5.dp))
+                                                Box(Modifier.weight(1f).height(5.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF34435E)))
+                                                Box(Modifier.size(15.dp).clip(RoundedCornerShape(5.dp)).background(Color(0xFF25344E)))
+                                            }
+                                            Box(Modifier.fillMaxWidth(.72f).height(7.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF34435E)))
+                                            Box(Modifier.fillMaxWidth(.48f).height(5.dp).clip(RoundedCornerShape(8.dp)).background(Color(0xFF263750)))
+                                            Spacer(Modifier.height(2.dp))
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                repeat(3) { Box(Modifier.weight(1f).height(27.dp).clip(RoundedCornerShape(7.dp)).background(Color(0xFF1D2D48))) }
+                                            }
+                                        }
+                                        Box(Modifier.align(Alignment.TopEnd).padding(6.dp).size(25.dp).clip(RoundedCornerShape(50)).background(Color(0xCC090D17)).clickable { closeTab(index) }, contentAlignment = Alignment.Center) { Text("×", color = Color.White, fontSize = 16.sp) }
+                                        if (index == active) Box(Modifier.align(Alignment.BottomStart).padding(7.dp).clip(RoundedCornerShape(50)).background(Accent).padding(horizontal = 7.dp, vertical = 3.dp)) { Text("ACTIVE", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Bold) }
+                                    }
+                                    Spacer(Modifier.height(10.dp))
+                                    Text(tab.title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(if (tab.url == HOME) "Start page" else tab.url, color = Muted, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = { createTab(); dialog = "" }, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp)) {
+                            Text("+   New tab", fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
-            }, confirmButton = { Button(onClick = { createTab(); dialog = "" }) { Text("New tab") } }, dismissButton = { TextButton(onClick = { dialog = "" }) { Text("Done") } })
+            }
             "bookmarks", "history" -> {
                 val list = if (dialog == "bookmarks") bookmarks else history
                 AlertDialog(onDismissRequest = { dialog = "" }, containerColor = Panel, title = { Text(if (dialog == "bookmarks") "Bookmarks" else "History", color = Ink) }, text = {
@@ -358,7 +398,7 @@ private fun HomeDashboard(
     onNewTab: () -> Unit
 ) {
     val scroll = rememberScrollState()
-    val hour = java.time.LocalTime.now().hour
+    val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
     val greeting = when (hour) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; in 17..21 -> "Good evening"; else -> "Good night" }
     Column(
         Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp).padding(top = 16.dp, bottom = 112.dp),
