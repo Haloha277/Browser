@@ -269,6 +269,53 @@ private fun IfieApp() {
                 NavItem(Icons.Filled.Tab, "Tabs ${tabs.size}") { dialog = "tabs" }
                 NavItem(Icons.Filled.MoreVert, "Menu") { menu = true }
             }
+            if (menu) {
+                ModalBottomSheet(onDismissRequest = { menu = false }, containerColor = Panel) {
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 20.dp).padding(bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(17.dp)) {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Quick tools", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                            Text("Everything you need, one tap away.", color = Muted, fontSize = 12.sp)
+                        }
+                        val actions = listOf(
+                            Triple("＋", "New tab", "New tab"), Triple("↻", "Reload", "Reload"), Triple("☆", "Bookmark", "Add bookmark"),
+                            Triple("▣", "Bookmarks", "Bookmarks"), Triple("◷", "History", "History"), Triple("▤", "Desktop", "Desktop site"),
+                            Triple("⚙", "Settings", "Settings"), Triple("↗", "Share", "Share page"), Triple("⧉", "Copy link", "Copy link")
+                        )
+                        actions.chunked(3).forEach { group ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                group.forEach { item ->
+                                    MenuTile(item.first, item.second, Modifier.weight(1f)) {
+                                        menu = false
+                                        when (item.third) {
+                                            "New tab" -> createTab()
+                                            "Reload" -> current?.view?.reload()
+                                            "Add bookmark" -> bookmark()
+                                            "Bookmarks" -> dialog = "bookmarks"
+                                            "History" -> dialog = "history"
+                                            "Desktop site" -> {
+                                                desktop = !desktop
+                                                current?.view?.settings?.apply {
+                                                    userAgentString = if (desktop) "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36" else WebSettings.getDefaultUserAgent(context)
+                                                    useWideViewPort = desktop
+                                                    loadWithOverviewMode = desktop
+                                                }
+                                                current?.view?.reload()
+                                            }
+                                            "Settings" -> dialog = "settings"
+                                            "Share page" -> if (current?.url?.startsWith("http") == true) context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, current.url) }, "Share page"))
+                                            "Copy link" -> if (current?.url?.startsWith("http") == true) {
+                                                (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("IFIE URL", current.url))
+                                                Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
+                                            }
+                                        }
+                                    }
+                                }
+                                repeat(3 - group.size) { Spacer(Modifier.weight(1f)) }
+                            }
+                        }
+                    }
+                }
+            }
         }
         when (dialog) {
             "tabs" -> Dialog(onDismissRequest = { dialog = "" }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -498,5 +545,19 @@ private fun HomeDashboard(
             }
         }
         Text("IFIE  ·  Browse your way", Modifier.fillMaxWidth(), color = Color(0xFF58647C), fontSize = 10.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
+}
+
+
+@Composable
+private fun MenuTile(symbol: String, label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Column(
+        modifier.height(86.dp).clip(RoundedCornerShape(18.dp)).background(Panel2).clickable(onClick = onClick).padding(10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text(symbol, color = Accent, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
+        Spacer(Modifier.height(6.dp))
+        Text(label, color = Ink, fontSize = 10.sp, maxLines = 1)
     }
 }
