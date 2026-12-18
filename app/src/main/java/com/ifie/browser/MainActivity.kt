@@ -33,6 +33,13 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.ArrowForward
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Tab
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -256,42 +263,11 @@ private fun IfieApp() {
                 }
             }
             Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = lift.dp).fillMaxWidth().height(62.dp).clip(RoundedCornerShape(23.dp)).background(Color(0xF21A2438)).pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); lift = (lift - drag.y).coerceIn(6f, 88f); prefs.edit().putFloat("bottom_lift", lift).apply() } }.padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
-                NavItem("‹", "Back", current?.view?.canGoBack() == true) { current?.view?.goBack() }
-                NavItem("›", "Forward", current?.view?.canGoForward() == true) { current?.view?.goForward() }
-                NavItem("⌂", "Home") { home() }
-                NavItem("▢", "Tabs ${tabs.size}") { dialog = "tabs" }
-                Box {
-                    NavItem("⋯", "Menu") { menu = true }
-                    DropdownMenu(expanded = menu, onDismissRequest = { menu = false }, modifier = Modifier.background(Panel)) {
-                        listOf("New tab", "Reload", "Add bookmark", "Bookmarks", "History", "Desktop site", "Settings", "Share page", "Copy link").forEach { action ->
-                            DropdownMenuItem(text = { Text(action, color = Ink) }, onClick = {
-                                menu = false
-                                when (action) {
-                                    "New tab" -> createTab()
-                                    "Reload" -> current?.view?.reload()
-                                    "Add bookmark" -> bookmark()
-                                    "Bookmarks" -> dialog = "bookmarks"
-                                    "History" -> dialog = "history"
-                                    "Desktop site" -> {
-                                        desktop = !desktop
-                                        current?.view?.settings?.apply {
-                                            userAgentString = if (desktop) "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36" else WebSettings.getDefaultUserAgent(context)
-                                            useWideViewPort = desktop
-                                            loadWithOverviewMode = desktop
-                                        }
-                                        current?.view?.reload()
-                                    }
-                                    "Settings" -> dialog = "settings"
-                                    "Share page" -> if (current?.url?.startsWith("http") == true) context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, current.url) }, "Share page"))
-                                    "Copy link" -> if (current?.url?.startsWith("http") == true) {
-                                        (context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager).setPrimaryClip(ClipData.newPlainText("IFIE URL", current.url))
-                                        Toast.makeText(context, "Link copied", Toast.LENGTH_SHORT).show()
-                                    }
-                                }
-                            })
-                        }
-                    }
-                }
+                NavItem(Icons.Filled.ArrowBack, "Back", current?.view?.canGoBack() == true) { current?.view?.goBack() }
+                NavItem(Icons.Filled.ArrowForward, "Forward", current?.view?.canGoForward() == true) { current?.view?.goForward() }
+                NavItem(Icons.Filled.Home, "Home") { home() }
+                NavItem(Icons.Filled.Tab, "Tabs ${tabs.size}") { dialog = "tabs" }
+                NavItem(Icons.Filled.MoreVert, "Menu") { menu = true }
             }
         }
         when (dialog) {
@@ -362,9 +338,10 @@ private fun IfieApp() {
 }
 
 @Composable
-private fun NavItem(icon: String, label: String, enabled: Boolean = true, onClick: () -> Unit) {
+private fun NavItem(icon: ImageVector, label: String, enabled: Boolean = true, onClick: () -> Unit) {
     Column(Modifier.width(55.dp).height(54.dp).clip(RoundedCornerShape(15.dp)).clickable(enabled = enabled, onClick = onClick), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Text(icon, color = if (enabled) Ink else Muted.copy(alpha = .35f), fontSize = 23.sp, lineHeight = 25.sp)
+        Icon(icon, contentDescription = label, tint = if (enabled) Ink else Muted.copy(alpha = .35f), modifier = Modifier.size(21.dp))
+        Spacer(Modifier.height(3.dp))
         Text(label, color = if (enabled) Muted else Muted.copy(alpha = .35f), fontSize = 8.sp, maxLines = 1)
     }
 }
