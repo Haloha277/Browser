@@ -96,7 +96,7 @@ private fun IfieApp() {
     var menu by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf("") }
     var desktop by remember { mutableStateOf(false) }
-    var lift by remember { mutableFloatStateOf(prefs.getFloat("bottom_lift", 12f).coerceIn(4f, 40f)) }
+    var lift by remember { mutableFloatStateOf(prefs.getFloat("bottom_lift", 18f).coerceIn(6f, 88f)) }
     val current = tabs.getOrNull(active)
     val animatedProgress by animateFloatAsState(progress / 100f, label = "progress")
 
@@ -236,27 +236,19 @@ private fun IfieApp() {
                     if (current != null && current.url != HOME) {
                         AndroidView(factory = { (current.view.parent as? ViewGroup)?.removeView(current.view); current.view }, modifier = Modifier.fillMaxSize())
                     } else {
-                        Column(Modifier.fillMaxSize().padding(horizontal = 25.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-                            Box(Modifier.size(64.dp).clip(RoundedCornerShape(22.dp)).background(Accent), contentAlignment = Alignment.Center) { Text("i", color = Color.White, fontSize = 42.sp, fontWeight = FontWeight.ExtraBold) }
-                            Spacer(Modifier.height(12.dp))
-                            Text("IFIE", color = Ink, fontSize = 34.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1.5).sp)
-                            Text("A calmer way to explore the web.", color = Muted, fontSize = 13.sp)
-                            Spacer(Modifier.height(34.dp))
-                            Text("SPEED DIAL", color = Muted, fontSize = 10.sp, letterSpacing = 1.5.sp, fontWeight = FontWeight.Bold)
-                            Spacer(Modifier.height(16.dp))
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                                listOf(Triple("G", "Google", "https://google.com"), Triple("▶", "YouTube", "https://youtube.com"), Triple("W", "Wikipedia", "https://wikipedia.org"), Triple("⌘", "GitHub", "https://github.com")).forEach { item ->
-                                    Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { navigate(item.third) }) {
-                                        Box(Modifier.size(52.dp).clip(RoundedCornerShape(17.dp)).background(Panel2), contentAlignment = Alignment.Center) { Text(item.first, color = Accent, fontSize = 21.sp, fontWeight = FontWeight.Bold) }
-                                        Spacer(Modifier.height(8.dp)); Text(item.second, color = Muted, fontSize = 10.sp)
-                                    }
-                                }
-                            }
-                        }
+                        HomeDashboard(
+                            bookmarks = bookmarks.toList(),
+                            history = history.take(5),
+                            onOpen = { navigate(it) },
+                            onAddBookmark = { bookmark() },
+                            onShowBookmarks = { dialog = "bookmarks" },
+                            onShowHistory = { dialog = "history" },
+                            onNewTab = { createTab() }
+                        )
                     }
                 }
             }
-            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = lift.dp).fillMaxWidth().height(62.dp).clip(RoundedCornerShape(23.dp)).background(Color(0xF21A2438)).pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); lift = (lift - drag.y).coerceIn(4f, 72f); prefs.edit().putFloat("bottom_lift", lift).apply() } }.padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
+            Row(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = lift.dp).fillMaxWidth().height(62.dp).clip(RoundedCornerShape(23.dp)).background(Color(0xF21A2438)).pointerInput(Unit) { detectDragGestures { change, drag -> change.consume(); lift = (lift - drag.y).coerceIn(6f, 88f); prefs.edit().putFloat("bottom_lift", lift).apply() } }.padding(horizontal = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceEvenly) {
                 NavItem("‹", "Back", current?.view?.canGoBack() == true) { current?.view?.goBack() }
                 NavItem("›", "Forward", current?.view?.canGoForward() == true) { current?.view?.goForward() }
                 NavItem("⌂", "Home") { home() }
@@ -319,7 +311,7 @@ private fun IfieApp() {
                     Text("Bottom bar position", color = Ink, fontWeight = FontWeight.SemiBold)
                     Text("Drag the bottom bar up or down anywhere on the bar to reposition it.", color = Muted, fontSize = 12.sp)
                     Text("${lift.toInt()} dp above Android navigation area", color = Muted, fontSize = 12.sp)
-                    Slider(value = lift, onValueChange = { lift = it }, valueRange = 4f..72f)
+                    Slider(value = lift, onValueChange = { lift = it }, valueRange = 6f..88f)
                     Text("Position is saved automatically when dragged. Android navigation insets remain respected.", color = Muted, fontSize = 12.sp)
                 }
             }, confirmButton = { Button(onClick = { prefs.edit().putFloat("bottom_lift", lift).apply(); dialog = "" }) { Text("Save") } })
@@ -352,4 +344,140 @@ private fun saveEntries(prefs: android.content.SharedPreferences, key: String, e
     val array = JSONArray()
     entries.forEach { array.put(JSONObject().put("title", it.title).put("url", it.url)) }
     prefs.edit().putString(key, array.toString()).apply()
+}
+
+
+@Composable
+private fun HomeDashboard(
+    bookmarks: List<Entry>,
+    history: List<Entry>,
+    onOpen: (String) -> Unit,
+    onAddBookmark: () -> Unit,
+    onShowBookmarks: () -> Unit,
+    onShowHistory: () -> Unit,
+    onNewTab: () -> Unit
+) {
+    val scroll = rememberScrollState()
+    val hour = java.time.LocalTime.now().hour
+    val greeting = when (hour) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; in 17..21 -> "Good evening"; else -> "Good night" }
+    Column(
+        Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp).padding(top = 16.dp, bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp)
+    ) {
+        Box(
+            Modifier.fillMaxWidth().height(190.dp).clip(RoundedCornerShape(28.dp))
+                .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(Color(0xFF283F70), Color(0xFF172B50), Color(0xFF101A31))))
+        ) {
+            androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
+                drawCircle(androidx.compose.ui.graphics.Brush.radialGradient(listOf(Color(0x667B9CFF), Color.Transparent), center = androidx.compose.ui.geometry.Offset(size.width * .82f, size.height * .18f), radius = size.width * .6f), radius = size.width * .6f, center = androidx.compose.ui.geometry.Offset(size.width * .82f, size.height * .18f))
+                drawCircle(Color(0x227D9AFF), radius = size.width * .24f, center = androidx.compose.ui.geometry.Offset(size.width * .92f, size.height * .9f))
+                drawCircle(Color(0x187D9AFF), radius = size.width * .38f, center = androidx.compose.ui.geometry.Offset(size.width * .72f, size.height * 1.1f))
+            }
+            Column(Modifier.align(Alignment.CenterStart).padding(horizontal = 23.dp)) {
+                Text(greeting, color = Color(0xFFB9C9EF), fontSize = 13.sp, fontWeight = FontWeight.Medium)
+                Spacer(Modifier.height(8.dp))
+                Text("Explore without limits.", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold, letterSpacing = (-.7).sp)
+                Spacer(Modifier.height(7.dp))
+                Text("Your space on the internet.", color = Color(0xFFB5C2DD), fontSize = 12.sp)
+                Spacer(Modifier.height(16.dp))
+                Row(
+                    Modifier.clip(RoundedCornerShape(50)).background(Color(0x337F9FFF)).clickable { onNewTab() }.padding(horizontal = 13.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("+  New tab", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            Box(Modifier.align(Alignment.TopEnd).padding(20.dp).size(42.dp).clip(RoundedCornerShape(15.dp)).background(Color(0x227F9FFF)), contentAlignment = Alignment.Center) {
+                Text("✦", color = Color(0xFFD5E0FF), fontSize = 22.sp)
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Speed dial", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text("EDIT", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onShowBookmarks() })
+            }
+            val shortcuts = listOf(
+                Triple("G", "Google", "https://google.com"),
+                Triple("▶", "YouTube", "https://youtube.com"),
+                Triple("W", "Wikipedia", "https://wikipedia.org"),
+                Triple("⌘", "GitHub", "https://github.com"),
+                Triple("R", "Reddit", "https://reddit.com"),
+                Triple("N", "Netflix", "https://netflix.com"),
+                Triple("S", "Spotify", "https://spotify.com"),
+                Triple("+", "Add site", "")
+            )
+            shortcuts.chunked(4).forEach { rowItems ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    rowItems.forEach { item ->
+                        Column(
+                            Modifier.weight(1f).clip(RoundedCornerShape(18.dp)).clickable { if (item.third.isNotEmpty()) onOpen(item.third) else onShowBookmarks() }.padding(vertical = 7.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Box(Modifier.size(54.dp).clip(RoundedCornerShape(19.dp)).background(Panel2), contentAlignment = Alignment.Center) {
+                                Text(item.first, color = if (item.first == "+") Muted else Accent, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                            }
+                            Spacer(Modifier.height(8.dp))
+                            Text(item.second, color = Muted, fontSize = 10.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Your bookmarks", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text("SEE ALL", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onShowBookmarks() })
+            }
+            if (bookmarks.isEmpty()) {
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).clickable { onAddBookmark() }.padding(17.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Box(Modifier.size(40.dp).clip(RoundedCornerShape(13.dp)).background(Panel2), contentAlignment = Alignment.Center) { Text("☆", color = Accent, fontSize = 22.sp) }
+                    Spacer(Modifier.width(13.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text("Save pages for later", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text("Your saved websites will appear here.", color = Muted, fontSize = 11.sp)
+                    }
+                    Text("›", color = Muted, fontSize = 23.sp)
+                }
+            } else {
+                bookmarks.take(3).forEach { entry ->
+                    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).clickable { onOpen(entry.url) }.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(38.dp).clip(RoundedCornerShape(12.dp)).background(Panel2), contentAlignment = Alignment.Center) { Text(entry.title.take(1).uppercase(), color = Accent, fontWeight = FontWeight.Bold) }
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(entry.title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(entry.url, color = Muted, fontSize = 10.sp, maxLines = 1)
+                        }
+                        Text("›", color = Muted, fontSize = 22.sp)
+                    }
+                }
+            }
+        }
+
+        Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("Recently visited", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.weight(1f))
+                Text("HISTORY", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable { onShowHistory() })
+            }
+            if (history.isEmpty()) {
+                Text("The pages you visit will show up here.", color = Muted, fontSize = 12.sp)
+            } else {
+                history.take(4).forEach { entry ->
+                    Row(Modifier.fillMaxWidth().clickable { onOpen(entry.url) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(34.dp).clip(RoundedCornerShape(11.dp)).background(Panel2), contentAlignment = Alignment.Center) { Text("↗", color = Accent, fontSize = 17.sp) }
+                        Spacer(Modifier.width(11.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text(entry.title, color = Ink, fontSize = 12.sp, maxLines = 1)
+                            Text(entry.url, color = Muted, fontSize = 10.sp, maxLines = 1)
+                        }
+                    }
+                }
+            }
+        }
+        Text("IFIE  ·  Browse your way", Modifier.fillMaxWidth(), color = Color(0xFF58647C), fontSize = 10.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+    }
 }
