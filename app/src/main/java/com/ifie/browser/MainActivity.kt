@@ -376,15 +376,64 @@ private fun IfieApp() {
                     }
                 }, confirmButton = { TextButton(onClick = { dialog = "" }) { Text("Close") } })
             }
-            "settings" -> AlertDialog(onDismissRequest = { dialog = "" }, containerColor = Panel, title = { Text("Browser settings", color = Ink) }, text = {
-                Column {
-                    Text("Bottom bar position", color = Ink, fontWeight = FontWeight.SemiBold)
-                    Text("Drag the bottom bar up or down anywhere on the bar to reposition it.", color = Muted, fontSize = 12.sp)
-                    Text("${lift.toInt()} dp above Android navigation area", color = Muted, fontSize = 12.sp)
-                    Slider(value = lift, onValueChange = { lift = it }, valueRange = 6f..88f)
-                    Text("Position is saved automatically when dragged. Android navigation insets remain respected.", color = Muted, fontSize = 12.sp)
+            "settings" -> Dialog(onDismissRequest = { dialog = "" }, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+                Surface(Modifier.fillMaxWidth().fillMaxHeight(.9f).padding(horizontal = 12.dp, vertical = 18.dp), shape = RoundedCornerShape(28.dp), color = Panel) {
+                    Column(Modifier.fillMaxSize().padding(20.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Settings", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                                Text("Make IFIE work the way you do.", color = Muted, fontSize = 11.sp)
+                            }
+                            Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(Panel2).clickable { dialog = "" }, contentAlignment = Alignment.Center) { Text("×", color = Ink, fontSize = 23.sp) }
+                        }
+                        Spacer(Modifier.height(18.dp))
+                        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(20.dp)) {
+                            Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                                Text("APPEARANCE", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                Text("Bottom bar position", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                                Text("Drag the floating bar anywhere to reposition it, or fine-tune it here.", color = Muted, fontSize = 11.sp)
+                                Text(lift.toInt().toString() + " dp from navigation area", color = Muted, fontSize = 11.sp)
+                                Slider(value = lift, onValueChange = { lift = it }, valueRange = 6f..88f)
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("PRIVACY & SECURITY", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                SettingsToggle("Safe Browsing", "Use Android WebView unsafe-site protection.", safeBrowsingEnabled) { checked ->
+                                    safeBrowsingEnabled = checked
+                                    prefs.edit().putBoolean("safe_browsing", checked).apply()
+                                    if (Build.VERSION.SDK_INT >= 26) tabs.forEach { it.view.settings.safeBrowsingEnabled = checked }
+                                }
+                                SettingsToggle("Third-party cookies", "Allow cookies from other websites.", thirdPartyCookiesEnabled) { checked ->
+                                    thirdPartyCookiesEnabled = checked
+                                    prefs.edit().putBoolean("third_party_cookies", checked).apply()
+                                    tabs.forEach { CookieManager.getInstance().setAcceptThirdPartyCookies(it.view, checked) }
+                                }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text("WEB CONTENT", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                SettingsToggle("JavaScript", "Required by many modern websites.", javaScriptEnabled) { checked ->
+                                    javaScriptEnabled = checked
+                                    prefs.edit().putBoolean("javascript_enabled", checked).apply()
+                                    tabs.forEach { it.view.settings.javaScriptEnabled = checked }
+                                }
+                            }
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("BROWSING DATA", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                                Text("Clear cached pages, cookies, and local browsing history. Bookmarks stay saved.", color = Muted, fontSize = 11.sp)
+                                OutlinedButton(onClick = {
+                                    tabs.forEach { it.view.apply { clearCache(true); clearHistory(); clearFormData(); clearSslPreferences() } }
+                                    history.clear()
+                                    saveEntries(prefs, "history", history)
+                                    CookieManager.getInstance().removeAllCookies(null)
+                                    CookieManager.getInstance().flush()
+                                    Toast.makeText(context, "Browsing data cleared", Toast.LENGTH_SHORT).show()
+                                }, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp)) { Text("Clear browsing data") }
+                            }
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        Button(onClick = { prefs.edit().putFloat("bottom_lift", lift).apply(); dialog = "" }, modifier = Modifier.fillMaxWidth().height(50.dp), shape = RoundedCornerShape(15.dp)) { Text("Done") }
+                    }
                 }
-            }, confirmButton = { Button(onClick = { prefs.edit().putFloat("bottom_lift", lift).apply(); dialog = "" }) { Text("Save") } })
+            }
         }
     }
 }
@@ -564,5 +613,16 @@ private fun MenuTile(symbol: String, label: String, modifier: Modifier = Modifie
         Text(symbol, color = Accent, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.height(6.dp))
         Text(label, color = Ink, fontSize = 10.sp, maxLines = 1)
+    }
+}
+
+@Composable
+private fun SettingsToggle(title: String, description: String, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().padding(vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Text(description, color = Muted, fontSize = 10.sp)
+        }
+        Switch(checked = checked, onCheckedChange = onCheckedChange)
     }
 }
