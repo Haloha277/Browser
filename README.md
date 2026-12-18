@@ -45,3 +45,9 @@ The Gradle build copies the APK to build-outputs/app-debug.apk. GitHub Actions v
 - Clear browsing data action clears WebView cache, form data, cookies, and local history while preserving bookmarks.
 - Opera-inspired quick tools bottom sheet and Material navigation icons.
 - Visual two-column tab overview, scrollable home dashboard, and draggable floating navigation bar.
+
+
+## IFIE 0.8.0
+
+- Address-bar suggestions search saved bookmarks and recent history as the user types.
+- Suggestions open the selected page directly, and the address field has a one-tap clear action.
