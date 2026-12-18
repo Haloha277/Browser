@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.view.ViewGroup
+import android.webkit.CookieManager
 import android.webkit.DownloadListener
 import android.webkit.URLUtil
 import android.webkit.WebChromeClient
@@ -110,6 +111,9 @@ private fun IfieApp() {
     var menu by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf("") }
     var desktop by remember { mutableStateOf(false) }
+    var javaScriptEnabled by remember { mutableStateOf(prefs.getBoolean("javascript_enabled", true)) }
+    var safeBrowsingEnabled by remember { mutableStateOf(prefs.getBoolean("safe_browsing", true)) }
+    var thirdPartyCookiesEnabled by remember { mutableStateOf(prefs.getBoolean("third_party_cookies", false)) }
     var lift by remember { mutableFloatStateOf(prefs.getFloat("bottom_lift", 18f).coerceIn(6f, 88f)) }
     val current = tabs.getOrNull(active)
     val animatedProgress by animateFloatAsState(progress / 100f, label = "progress")
@@ -119,7 +123,7 @@ private fun IfieApp() {
         web = WebView(context).apply {
             setBackgroundColor(android.graphics.Color.rgb(9, 13, 23))
             settings.apply {
-                javaScriptEnabled = true
+                javaScriptEnabled = javaScriptEnabled
                 domStorageEnabled = true
                 loadsImagesAutomatically = true
                 cacheMode = WebSettings.LOAD_DEFAULT
@@ -131,7 +135,7 @@ private fun IfieApp() {
                 allowFileAccess = false
                 allowContentAccess = false
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                if (Build.VERSION.SDK_INT >= 26) safeBrowsingEnabled = true
+                if (Build.VERSION.SDK_INT >= 26) safeBrowsingEnabled = safeBrowsingEnabled
             }
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -175,6 +179,7 @@ private fun IfieApp() {
                 } catch (error: Exception) { Toast.makeText(context, "Download failed: ${error.localizedMessage}", Toast.LENGTH_LONG).show() }
             })
         }
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, thirdPartyCookiesEnabled)
         tabs.add(TabState(web, "New tab", HOME))
         active = tabs.lastIndex
         title = "New tab"
