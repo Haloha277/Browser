@@ -97,6 +97,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun IfieApp() {
     val context = LocalContext.current
@@ -329,7 +330,7 @@ private fun IfieApp() {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Column(Modifier.weight(1f)) {
                                 Text("Tabs", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                                Text("${tabs.size} open · Private browsing ready", color = Muted, fontSize = 11.sp)
+                                Text("${tabs.size} open · Switch between pages", color = Muted, fontSize = 11.sp)
                             }
                             Box(Modifier.size(40.dp).clip(RoundedCornerShape(14.dp)).background(Panel2).clickable { dialog = "" }, contentAlignment = Alignment.Center) { Text("×", color = Ink, fontSize = 23.sp) }
                         }
