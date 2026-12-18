@@ -51,3 +51,10 @@ The Gradle build copies the APK to build-outputs/app-debug.apk. GitHub Actions v
 
 - Address-bar suggestions search saved bookmarks and recent history as the user types.
 - Suggestions open the selected page directly, and the address field has a one-tap clear action.
+
+
+## IFIE 0.9.0
+
+- Full-screen searchable bookmarks and history libraries.
+- Remove individual saved/visited pages or clear the complete history list.
+- Bookmarks are preserved when browsing data is cleared.
