@@ -111,8 +111,8 @@ private fun IfieApp() {
     var menu by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf("") }
     var desktop by remember { mutableStateOf(false) }
-    var javaScriptEnabled by remember { mutableStateOf(prefs.getBoolean("javascript_enabled", true)) }
-    var safeBrowsingEnabled by remember { mutableStateOf(prefs.getBoolean("safe_browsing", true)) }
+    var javascriptPreference by remember { mutableStateOf(prefs.getBoolean("javascript_enabled", true)) }
+    var safeBrowsingPreference by remember { mutableStateOf(prefs.getBoolean("safe_browsing", true)) }
     var thirdPartyCookiesEnabled by remember { mutableStateOf(prefs.getBoolean("third_party_cookies", false)) }
     var lift by remember { mutableFloatStateOf(prefs.getFloat("bottom_lift", 18f).coerceIn(6f, 88f)) }
     val current = tabs.getOrNull(active)
@@ -123,7 +123,7 @@ private fun IfieApp() {
         web = WebView(context).apply {
             setBackgroundColor(android.graphics.Color.rgb(9, 13, 23))
             settings.apply {
-                javaScriptEnabled = javaScriptEnabled
+                javaScriptEnabled = javascriptPreference
                 domStorageEnabled = true
                 loadsImagesAutomatically = true
                 cacheMode = WebSettings.LOAD_DEFAULT
@@ -135,7 +135,7 @@ private fun IfieApp() {
                 allowFileAccess = false
                 allowContentAccess = false
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                if (Build.VERSION.SDK_INT >= 26) safeBrowsingEnabled = safeBrowsingEnabled
+                if (Build.VERSION.SDK_INT >= 26) safeBrowsingEnabled = safeBrowsingPreference
             }
             webViewClient = object : WebViewClient() {
                 override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -397,8 +397,8 @@ private fun IfieApp() {
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("PRIVACY & SECURITY", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                                SettingsToggle("Safe Browsing", "Use Android WebView unsafe-site protection.", safeBrowsingEnabled) { checked ->
-                                    safeBrowsingEnabled = checked
+                                SettingsToggle("Safe Browsing", "Use Android WebView unsafe-site protection.", safeBrowsingPreference) { checked ->
+                                    safeBrowsingPreference = checked
                                     prefs.edit().putBoolean("safe_browsing", checked).apply()
                                     if (Build.VERSION.SDK_INT >= 26) tabs.forEach { it.view.settings.safeBrowsingEnabled = checked }
                                 }
@@ -410,8 +410,8 @@ private fun IfieApp() {
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text("WEB CONTENT", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
-                                SettingsToggle("JavaScript", "Required by many modern websites.", javaScriptEnabled) { checked ->
-                                    javaScriptEnabled = checked
+                                SettingsToggle("JavaScript", "Required by many modern websites.", javascriptPreference) { checked ->
+                                    javascriptPreference = checked
                                     prefs.edit().putBoolean("javascript_enabled", checked).apply()
                                     tabs.forEach { it.view.settings.javaScriptEnabled = checked }
                                 }
