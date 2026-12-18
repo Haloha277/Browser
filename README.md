@@ -37,3 +37,11 @@ The Gradle build copies the APK to build-outputs/app-debug.apk. GitHub Actions v
 - Floating navigation bar can be dragged vertically and its position is saved locally.
 - Native Android WebView engine with JavaScript, DOM storage, Safe Browsing, downloads, history, bookmarks, and desktop mode.
 - Debug APK is copied to `build-outputs/app-debug.apk` and validated in CI before upload.
+
+
+## IFIE 0.7.0
+
+- Full-height settings panel with persistent JavaScript, Safe Browsing, and third-party cookie controls.
+- Clear browsing data action clears WebView cache, form data, cookies, and local history while preserving bookmarks.
+- Opera-inspired quick tools bottom sheet and Material navigation icons.
+- Visual two-column tab overview, scrollable home dashboard, and draggable floating navigation bar.
